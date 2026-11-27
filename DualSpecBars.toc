@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: DualSpecBars
+## Notes: Keeps a separate action bar layout for each dual spec group and swaps it when you change spec.
+## Author: Silzie
+## Version: 1.0.0
+## SavedVariablesPerCharacter: DualSpecBarsDB
+
+DualSpecBars.lua
