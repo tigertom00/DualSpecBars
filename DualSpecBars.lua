@@ -230,6 +230,145 @@ local function CheckGroup()
 end
 
 -------------------------------------------------------------------------------
+--  Titan Panel / LibDataBroker plugin: shows the active spec (its leading
+--  talent tree) and switches to the other spec group on left-click.
+-------------------------------------------------------------------------------
+local TREE_ICONS = {
+    WARRIOR = { "Ability_Rogue_Eviscerate", "Ability_Warrior_InnerRage", "INV_Shield_06" },
+    PALADIN = { "Spell_Holy_HolyBolt", "Spell_Holy_DevotionAura", "Spell_Holy_AuraOfLight" },
+    HUNTER  = { "Ability_Hunter_BeastTaming", "Ability_Marksmanship", "Ability_Hunter_SwiftStrike" },
+    ROGUE   = { "Ability_Rogue_Eviscerate", "Ability_BackStab", "Ability_Stealth" },
+    PRIEST  = { "Spell_Holy_WordFortitude", "Spell_Holy_HolyBolt", "Spell_Shadow_ShadowWordPain" },
+    SHAMAN  = { "Spell_Nature_Lightning", "Spell_Nature_LightningShield", "Spell_Nature_MagicImmunity" },
+    MAGE    = { "Spell_Holy_MagicalSentry", "Spell_Fire_FireBolt02", "Spell_Frost_FrostBolt02" },
+    WARLOCK = { "Spell_Shadow_DeathCoil", "Spell_Shadow_Metamorphosis", "Spell_Shadow_RainOfFire" },
+    DRUID   = { "Spell_Nature_StarFall", "Ability_Racial_BearForm", "Spell_Nature_HealingTouch" },
+}
+local DEFAULT_ICON = "Interface\\Icons\\Ability_Marksmanship"
+
+local function NumGroups()
+    local f = (C_SpecializationInfo and C_SpecializationInfo.GetNumSpecGroups) or GetNumSpecGroups
+    if not f then return 1 end
+    local ok, n = pcall(f)
+    if ok and type(n) == "number" and not issecret(n) and n > 0 then return n end
+    return 1
+end
+
+-- A spec group's talents: { trees = { { name, spent }, ... }, lead = index }
+-- or nil. Forever keeps the three vanilla trees as trait groups of one tree.
+local function ReadGroup(group)
+    local configID = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(group)
+    if not configID then return nil end
+    local config = C_Traits.GetConfigInfo(configID)
+    local treeID = config and config.treeIDs and config.treeIDs[1]
+    if not treeID then return nil end
+    local groups = C_Traits.GetGroupDisplayInfoByTreeID(treeID)
+    if not groups or #groups == 0 then return nil end
+    table.sort(groups, function(a, b) return a.orderIndex < b.orderIndex end)
+    local ids = {}
+    for i, g in ipairs(groups) do ids[i] = g.groupID end
+    local spent = {}
+    for _, g in ipairs(C_Traits.GetGroupCurrencyInfo(configID, ids) or {}) do
+        local c = g.currencyInfos and g.currencyInfos[1]
+        if c then spent[g.traitNodeGroupID] = c.spent end
+    end
+    local trees, lead, best = {}, nil, 0
+    for i, g in ipairs(groups) do
+        local n = spent[g.groupID] or 0
+        trees[i] = { name = g.displayName, spent = n }
+        if n > best then lead, best = i, n end
+    end
+    return { trees = trees, lead = lead }
+end
+
+local function GroupTalents(group)
+    local ok, d = pcall(ReadGroup, group)
+    if ok then return d end
+end
+
+local function SpecName(group, d)
+    if d and d.lead then return d.trees[d.lead].name end
+    return GroupName(group)
+end
+
+local function SpecIcon(d)
+    local _, class = UnitClass("player")
+    local icons = TREE_ICONS[class]
+    if d and d.lead and icons and icons[d.lead] then return "Interface\\Icons\\" .. icons[d.lead] end
+    return DEFAULT_ICON
+end
+
+local function PointsText(d)
+    if not d then return "" end
+    local p = {}
+    for i, t in ipairs(d.trees) do p[i] = tostring(t.spent) end
+    return table.concat(p, "/")
+end
+
+local function SwitchSpec()
+    local g = ActiveGroup()
+    if not g then return end
+    if NumGroups() < 2 then
+        Print("Dual Specialization is not learned.")
+        return
+    end
+    if InCombatLockdown() then
+        Print("you can't change spec in combat.")
+        return
+    end
+    local target = g == 1 and 2 or 1
+    local f = (C_SpecializationInfo and C_SpecializationInfo.SetActiveSpecGroup) or SetActiveSpecGroup
+    if not f or not pcall(f, target) then
+        Print("could not switch spec.")
+    end
+end
+
+local broker
+
+local function UpdateBroker()
+    if not broker then return end
+    local g = ActiveGroup()
+    if not g then return end
+    local d = GroupTalents(g)
+    broker.icon = SpecIcon(d)
+    broker.text = SpecName(g, d)
+end
+
+local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
+if LDB then
+    broker = LDB:NewDataObject("DualSpecBars", {
+        type = "data source",
+        label = "Spec",
+        text = "",
+        icon = DEFAULT_ICON,
+        OnClick = function(_, button)
+            if button == "LeftButton" then SwitchSpec() end
+        end,
+        OnTooltipShow = function(tt)
+            tt:AddLine("DualSpecBars")
+            local active, n = ActiveGroup(), NumGroups()
+            for g = 1, math.max(n, active or 1) do
+                local d = GroupTalents(g)
+                local name = GroupName(g) .. ": " .. SpecName(g, d)
+                if g == active then
+                    tt:AddDoubleLine("|cff33ff33" .. name .. " (active)|r", PointsText(d), 1, 1, 1, 1, 1, 1)
+                else
+                    tt:AddDoubleLine(name, PointsText(d), 1, 1, 1, 1, 1, 1)
+                end
+            end
+            tt:AddLine(" ")
+            if n < 2 then
+                tt:AddLine("Dual Specialization is not learned.", 0.6, 0.6, 0.6)
+            elseif InCombatLockdown() then
+                tt:AddLine("Can't change spec in combat.", 0.6, 0.6, 0.6)
+            else
+                tt:AddLine("|cffaaaaaaLeft-click: switch to your " .. GroupName(active == 1 and 2 or 1) .. " spec|r")
+            end
+        end,
+    })
+end
+
+-------------------------------------------------------------------------------
 --  Events and slash command
 -------------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
@@ -247,6 +386,8 @@ Register("ACTIVE_TALENT_GROUP_CHANGED")
 Register("PLAYER_TALENT_UPDATE")
 Register("ACTIVE_COMBAT_CONFIG_CHANGED")
 Register("SPELLS_CHANGED")
+Register("TRAIT_CONFIG_UPDATED")
+Register("CHARACTER_POINTS_CHANGED")
 
 frame:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" then
@@ -257,6 +398,9 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         return
     end
     if not db then return end
+    if event ~= "ACTIONBAR_SLOT_CHANGED" and event ~= "PLAYER_LOGOUT" then
+        UpdateBroker() -- spec or talents may have changed
+    end
     if event == "PLAYER_ENTERING_WORLD" then
         if not lastGroup then
             lastGroup = ActiveGroup()

@@ -8,6 +8,14 @@ A small World of Warcraft: Forever addon that keeps a separate action bar layout
 - When you switch spec, the other spec's saved layout is put back.
 - The first time you switch to a spec, your current bars are kept and saved for it. Set them up, and from then on each spec has its own bars.
 
+## Titan Panel
+
+DualSpecBars adds a Titan Panel plugin (it's a LibDataBroker data source, so other LDB bars work too). Add it from Titan's plugin list: right-click the bar → **Plugins** → **DualSpecBars**.
+
+- The bar shows the active spec by its leading talent tree, for example `Marksmanship`, with that tree's icon.
+- Hovering shows both spec groups with their points per tree (`5/31/15`) and which one is active.
+- **Left-click** switches to your other spec. It's the normal spec-change cast, so it can't be done in combat, and your bars swap as usual once it finishes.
+
 ## Commands
 
 | Command | What it does |

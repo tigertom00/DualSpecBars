@@ -1,8 +1,12 @@
 ## Interface: 16001
 ## Title: DualSpecBars
-## Notes: Keeps a separate action bar layout for each dual spec group and swaps it when you change spec.
+## Notes: Keeps a separate action bar layout for each dual spec group and swaps it when you change spec. Titan Panel / LibDataBroker plugin to see and switch spec.
 ## Author: Silzie
-## Version: 1.0.0
+## Version: 1.1.0
 ## SavedVariablesPerCharacter: DualSpecBarsDB
+
+libs\LibStub.lua
+libs\CallbackHandler-1.0.lua
+libs\LibDataBroker-1.1.lua
 
 DualSpecBars.lua
