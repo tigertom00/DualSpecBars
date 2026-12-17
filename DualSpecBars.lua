@@ -286,7 +286,15 @@ local function GroupTalents(group)
     if ok then return d end
 end
 
+local function CustomName(group)
+    local n = db and db.names and db.names[group]
+    if type(n) == "string" and n ~= "" then return n end
+end
+
+-- Your own name for the spec, else its leading talent tree, else Primary/Secondary
 local function SpecName(group, d)
+    local custom = CustomName(group)
+    if custom then return custom end
     if d and d.lead then return d.trees[d.lead].name end
     return GroupName(group)
 end
@@ -324,8 +332,74 @@ local function SwitchSpec()
 end
 
 local broker
+local UpdateBroker -- defined below
 
-local function UpdateBroker()
+local function SetName(group, name)
+    db.names = db.names or {}
+    name = name and strtrim(name) or ""
+    db.names[group] = name ~= "" and name or nil
+    UpdateBroker()
+end
+
+local function EditBoxOf(popup)
+    return popup.editBox or popup.EditBox or (popup.GetEditBox and popup:GetEditBox())
+end
+
+StaticPopupDialogs["DUALSPECBARS_RENAME"] = {
+    text = "Name for your %s spec (leave empty to use the talent tree's name):",
+    button1 = ACCEPT or "Accept",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = true,
+    maxLetters = 32,
+    OnShow = function(self, data)
+        local eb = EditBoxOf(self)
+        if eb then
+            eb:SetText(CustomName(data) or "")
+            eb:HighlightText()
+            eb:SetFocus()
+        end
+    end,
+    OnAccept = function(self, data)
+        local eb = EditBoxOf(self)
+        if eb then SetName(data, eb:GetText()) end
+    end,
+    EditBoxOnEnterPressed = function(self)
+        local popup = self:GetParent()
+        local eb = EditBoxOf(popup) or self
+        SetName(popup.data, eb:GetText())
+        popup:Hide()
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+local function Rename(group)
+    StaticPopup_Show("DUALSPECBARS_RENAME", GroupName(group), nil, group)
+end
+
+local function ShowSettingsMenu(owner)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) or not db then return end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("DualSpecBars")
+        for g = 1, 2 do
+            local d = GroupTalents(g)
+            root:CreateButton(("Rename %s spec  |cff888888(%s)|r"):format(GroupName(g), SpecName(g, d)),
+                function() Rename(g) end)
+        end
+        if CustomName(1) or CustomName(2) then
+            root:CreateDivider()
+            root:CreateButton("Use talent tree names", function()
+                SetName(1, nil)
+                SetName(2, nil)
+            end)
+        end
+    end)
+end
+
+UpdateBroker = function()
     if not broker then return end
     local g = ActiveGroup()
     if not g then return end
@@ -341,8 +415,13 @@ if LDB then
         label = "Spec",
         text = "",
         icon = DEFAULT_ICON,
-        OnClick = function(_, button)
-            if button == "LeftButton" then SwitchSpec() end
+        OnClick = function(self, button)
+            GameTooltip:Hide()
+            if button == "LeftButton" then
+                SwitchSpec()
+            elseif button == "RightButton" then
+                ShowSettingsMenu(self)
+            end
         end,
         OnTooltipShow = function(tt)
             tt:AddLine("DualSpecBars")
@@ -364,6 +443,7 @@ if LDB then
             else
                 tt:AddLine("|cffaaaaaaLeft-click: switch to your " .. GroupName(active == 1 and 2 or 1) .. " spec|r")
             end
+            tt:AddLine("|cffaaaaaaRight-click: rename your specs|r")
         end,
     })
 end
@@ -423,9 +503,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
+local SlashRaw -- the command as typed, for names with capitals
 SLASH_DUALSPECBARS1 = "/dsb"
 SLASH_DUALSPECBARS2 = "/dualspecbars"
 SlashCmdList.DUALSPECBARS = function(msg)
+    SlashRaw = msg
     msg = strlower(strtrim(msg or ""))
     if not db then return end
     local g = ActiveGroup()
@@ -437,6 +519,18 @@ SlashCmdList.DUALSPECBARS = function(msg)
         end
     elseif msg == "restore" then
         if g and db.layouts[g] then Restore(g) else Print("nothing saved for this spec yet.") end
+    elseif msg:match("^name") then
+        local which, name = msg:match("^name%s+(%S+)%s*(.*)$")
+        local grp = (which == "1" or which == "primary") and 1 or (which == "2" or which == "secondary") and 2 or nil
+        if not grp then
+            Print("/dsb name 1|2 <name>  (no name: use the talent tree's name)")
+        else
+            -- keep the original capitalisation of the name
+            local raw = strtrim(SlashRaw or "")
+            local rawName = raw:match("^%S+%s+%S+%s+(.+)$")
+            SetName(grp, rawName)
+            Print(GroupName(grp) .. " spec is now called: " .. SpecName(grp, GroupTalents(grp)))
+        end
     elseif msg == "reset" then
         wipe(db.layouts)
         if g then lastGroup = g; db.layouts[g] = Snapshot() end
@@ -449,6 +543,6 @@ SlashCmdList.DUALSPECBARS = function(msg)
         end
         Print(("active: %s. Saved: Primary %d actions, Secondary %d actions."):format(
             g and GroupName(g) or "unknown", count(db.layouts[1]), count(db.layouts[2])))
-        Print("/dsb save | /dsb restore | /dsb reset")
+        Print("/dsb save | /dsb restore | /dsb reset | /dsb name 1|2 <name>")
     end
 end

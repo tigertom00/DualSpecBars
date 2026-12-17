@@ -15,6 +15,7 @@ DualSpecBars adds a Titan Panel plugin (it's a LibDataBroker data source, so oth
 - The bar shows the active spec by its leading talent tree, for example `Marksmanship`, with that tree's icon.
 - Hovering shows both spec groups with their points per tree (`5/31/15`) and which one is active.
 - **Left-click** switches to your other spec. It's the normal spec-change cast, so it can't be done in combat, and your bars swap as usual once it finishes.
+- **Right-click** lets you rename your specs (for example `Raid` and `PvP`). Leave the name empty to go back to the talent tree's name.
 
 ## Commands
 
@@ -23,6 +24,7 @@ DualSpecBars adds a Titan Panel plugin (it's a LibDataBroker data source, so oth
 | `/dsb` | Shows the active spec and how many actions are saved for each |
 | `/dsb save` | Saves the current bars for the active spec right away |
 | `/dsb restore` | Loads the active spec's saved bars again |
+| `/dsb name 1 <name>` / `/dsb name 2 <name>` | Names your Primary / Secondary spec; no name goes back to the talent tree's name |
 | `/dsb reset` | Forgets both layouts and saves the current bars for this spec |
 
 ## Notes
