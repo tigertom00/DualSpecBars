@@ -35,6 +35,9 @@ DualSpecBars adds a Titan Panel plugin (it's a LibDataBroker data source, so oth
 - Covers action slots 1–120 and 145–180. Slots 121–144 (override and vehicle bars) and the pet bar are not changed.
 - Layouts are saved per character.
 
-## Install
+## Installation
 
-Copy the `DualSpecBars` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
+- **With [WowUp](https://wowup.io):** choose **Get Addons**, then **Install from URL**, and paste `https://github.com/tigertom00/DualSpecBars`. WowUp then keeps it up to date.
+- **By hand:** download the zip of the [latest release](https://github.com/tigertom00/DualSpecBars/releases/latest) and unpack it in `World of Warcraft/_forever_/Interface/AddOns/`.
+
+Restart the game if it's running, as it only finds new addons when it starts.
